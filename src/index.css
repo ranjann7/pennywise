@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-bg-primary: var(--pw-bg-primary);
+  --color-bg-secondary: var(--pw-bg-secondary);
+  --color-bg-card: var(--pw-bg-card);
+  --color-bg-elevated: var(--pw-bg-elevated);
+  --color-border-subtle: var(--pw-border-subtle);
+  --color-border-strong: var(--pw-border-strong);
+  --color-text-primary: var(--pw-text-primary);
+  --color-text-secondary: var(--pw-text-secondary);
+  --color-text-muted: var(--pw-text-muted);
+  --color-accent: var(--pw-accent);
+  --color-accent-hover: var(--pw-accent-hover);
+  --color-accent-muted: var(--pw-accent-muted);
+}
+
+:root,
+.dark {
+  --pw-bg-primary: #070b14;
+  --pw-bg-secondary: #0b1120;
+  --pw-bg-card: #0f172a;
+  --pw-bg-elevated: #162033;
+  --pw-border-subtle: rgba(148, 163, 184, 0.14);
+  --pw-border-strong: rgba(148, 163, 184, 0.25);
+  --pw-text-primary: #f1f5f9;
+  --pw-text-secondary: #cbd5e1;
+  --pw-text-muted: #64748b;
+  --pw-accent: #14b8a6;
+  --pw-accent-hover: #0d9488;
+  --pw-accent-muted: rgba(20, 184, 166, 0.14);
+  color-scheme: dark;
+}
+
+.light {
+  --pw-bg-primary: #f8fafc;
+  --pw-bg-secondary: #f1f5f9;
+  --pw-bg-card: #ffffff;
+  --pw-bg-elevated: #f8fafc;
+  --pw-border-subtle: #e2e8f0;
+  --pw-border-strong: #cbd5e1;
+  --pw-text-primary: #0f172a;
+  --pw-text-secondary: #334155;
+  --pw-text-muted: #64748b;
+  --pw-accent: #0d9488;
+  --pw-accent-hover: #0f766e;
+  --pw-accent-muted: rgba(13, 148, 136, 0.1);
+  color-scheme: light;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--pw-bg-primary);
+    color: var(--pw-text-primary);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.4);
+}
+
+/* Print stylesheet for Monthly Financial Report export */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-card {
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}
