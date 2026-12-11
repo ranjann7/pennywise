@@ -56,7 +56,7 @@ create table if not exists public.transactions (
   transaction_date date not null default current_date,
   reference_id text,
   account_ref text,
-  source_type text not null default 'manual' check (source_type in ('sms', 'csv', 'pdf', 'manual', 'demo')),
+  source_type text not null default 'manual' check (source_type in ('sms', 'csv', 'pdf', 'manual')),
   confidence_score numeric(4, 3) not null default 1.0 check (confidence_score between 0 and 1),
   categorization_method text not null default 'manual' check (
     categorization_method in ('merchant', 'keyword', 'description', 'user_rule', 'manual', 'ai_fallback')

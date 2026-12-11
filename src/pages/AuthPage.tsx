@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, FlaskConical, Info, Loader2 } from 'lucide-react';
+import { Info, Loader2 } from 'lucide-react';
 import { PennywiseLogo } from '@/components/brand/PennywiseLogo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -32,7 +32,7 @@ export function AuthPage() {
   const [signupNotice, setSignupNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const { signInWithEmail, signUpWithEmail, enterDemoMode, isSupabaseReady } = useFinance();
+  const { signInWithEmail, signUpWithEmail, isSupabaseReady } = useFinance();
   const navigate = useNavigate();
 
   const loginForm = useForm<LoginValues>({
@@ -67,15 +67,11 @@ export function AuthPage() {
       setServerError(res.error);
       return;
     }
-    setSignupNotice(
-      'Account created! If email confirmation is enabled in Supabase, check your inbox or proceed if auto-signed in.'
-    );
+    if (res.needsEmailConfirmation) {
+      setSignupNotice('Check your email for a confirmation link before signing in.');
+      return;
+    }
     navigate('/onboarding');
-  };
-
-  const handleDemo = () => {
-    enterDemoMode();
-    navigate('/dashboard');
   };
 
   return (
@@ -91,18 +87,14 @@ export function AuthPage() {
           <CardHeader>
             <CardTitle className="text-lg">Welcome to Pennywise</CardTitle>
             <CardDescription>
-              Sign in with your account or launch the pre-populated demo immediately.
+              Sign in or create an account to get started.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {!isSupabaseReady && (
               <div className="rounded-lg border border-sky-500/25 bg-sky-500/10 p-3 text-xs text-sky-300 flex items-start gap-2">
                 <Info className="h-4 w-4 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-semibold">Demo Mode Ready:</span> Supabase keys are
-                  not configured in <code>.env.local</code> yet. Click{' '}
-                  <strong>Explore Live Demo</strong> below to test all features right away.
-                </div>
+                <span>Account access is temporarily unavailable. Please try again later.</span>
               </div>
             )}
 
@@ -122,7 +114,6 @@ export function AuthPage() {
                     <Input
                       id="login-email"
                       type="email"
-                      placeholder="aarav@example.com"
                       {...loginForm.register('email')}
                     />
                     {loginForm.formState.errors.email && (
@@ -152,7 +143,7 @@ export function AuthPage() {
                     </p>
                   )}
 
-                  <Button type="submit" className="w-full" disabled={submitting}>
+                  <Button type="submit" className="w-full" disabled={submitting || !isSupabaseReady}>
                     {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                     Log In
                   </Button>
@@ -168,7 +159,6 @@ export function AuthPage() {
                     <Label htmlFor="signup-name">Full Name</Label>
                     <Input
                       id="signup-name"
-                      placeholder="Aarav Sharma"
                       {...signupForm.register('fullName')}
                     />
                     {signupForm.formState.errors.fullName && (
@@ -182,7 +172,6 @@ export function AuthPage() {
                     <Input
                       id="signup-email"
                       type="email"
-                      placeholder="aarav@example.com"
                       {...signupForm.register('email')}
                     />
                     {signupForm.formState.errors.email && (
@@ -217,28 +206,13 @@ export function AuthPage() {
                     </p>
                   )}
 
-                  <Button type="submit" className="w-full" disabled={submitting}>
+                  <Button type="submit" className="w-full" disabled={submitting || !isSupabaseReady}>
                     {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                     Create Account
                   </Button>
                 </form>
               </TabsContent>
             </Tabs>
-
-            <div className="relative py-1">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-border-subtle" />
-              </div>
-              <div className="relative flex justify-center text-[11px] uppercase">
-                <span className="bg-bg-card px-2 text-text-muted">Or explore instantly</span>
-              </div>
-            </div>
-
-            <Button variant="secondary" className="w-full" onClick={handleDemo}>
-              <FlaskConical className="h-4 w-4 text-amber-400" />
-              Explore Live Demo (67 Sample Txns)
-              <ArrowRight className="h-4 w-4 ml-auto" />
-            </Button>
           </CardContent>
         </Card>
       </div>

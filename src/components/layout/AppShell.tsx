@@ -14,11 +14,8 @@ import {
   X,
   Sun,
   Moon,
-  RotateCcw,
-  FlaskConical,
 } from 'lucide-react';
 import { PennywiseLogo } from '@/components/brand/PennywiseLogo';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useFinance } from '@/context/FinanceContext';
 import { cn } from '@/lib/utils';
@@ -36,21 +33,17 @@ const NAV_ITEMS = [
 
 interface SidebarContentProps {
   onNavigate?: () => void;
-  isDemoMode: boolean;
   unreadAlertCount: number;
   profileName: string;
   profileEmail: string;
-  onResetDemo: () => void;
   onSignOut: () => void;
 }
 
 function SidebarContent({
   onNavigate,
-  isDemoMode,
   unreadAlertCount,
   profileName,
   profileEmail,
-  onResetDemo,
   onSignOut,
 }: SidebarContentProps) {
   return (
@@ -104,27 +97,6 @@ function SidebarContent({
       </div>
 
       <div className="border-t border-border-subtle p-3 space-y-2.5">
-        {isDemoMode && (
-          <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-400">
-              <FlaskConical className="h-3.5 w-3.5" />
-              <span>Simulated Demo Mode</span>
-            </div>
-            <p className="text-[11px] leading-relaxed text-text-secondary">
-              Exploring sample Indian transactions. Changes persist locally.
-            </p>
-            <Button
-              size="sm"
-              variant="secondary"
-              className="w-full h-7 text-[11px]"
-              onClick={onResetDemo}
-            >
-              <RotateCcw className="h-3 w-3" />
-              Reset Demo Data
-            </Button>
-          </div>
-        )}
-
         <div className="flex items-center justify-between rounded-lg bg-bg-elevated px-3 py-2">
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-text-primary">
@@ -151,11 +123,9 @@ function SidebarContent({
 export function AppShell() {
   const {
     profile,
-    isDemoMode,
     unreadAlertCount,
     theme,
     toggleTheme,
-    resetDemoData,
     signOut,
   } = useFinance();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -167,11 +137,9 @@ export function AppShell() {
   };
 
   const sidebarProps = {
-    isDemoMode,
     unreadAlertCount,
     profileName: profile?.full_name || 'User',
-    profileEmail: profile?.email || (isDemoMode ? 'Demo Account' : 'Signed in'),
-    onResetDemo: resetDemoData,
+    profileEmail: profile?.email || 'Signed in',
     onSignOut: handleSignOut,
   };
 
@@ -210,12 +178,6 @@ export function AppShell() {
             <div className="lg:hidden">
               <PennywiseLogo size="sm" />
             </div>
-            {isDemoMode && (
-              <Badge variant="warning" className="hidden sm:inline-flex">
-                <FlaskConical className="h-3 w-3" />
-                Simulated Demo Data
-              </Badge>
-            )}
           </div>
 
           <div className="flex items-center gap-2">

@@ -12,7 +12,7 @@ Pennywise is a privacy-first personal finance management web application built f
 - **Routing & Forms:** React Router, React Hook Form, Zod
 - **Data Visualization:** Recharts
 - **File & Statement Parsing:** PapaParse (CSV), PDF.js (`pdfjs-dist` for text-based PDFs), deterministic Regex/Rule SMS parser
-- **Backend / Auth / DB:** Supabase (PostgreSQL + Auth + Row Level Security), with automatic **Demo / Local Mode** when Supabase environment variables are not configured
+- **Backend / Auth / DB:** Supabase (PostgreSQL + Auth + Row Level Security)
 - **Testing:** Vitest
 
 ---
@@ -33,9 +33,7 @@ Pennywise is a privacy-first personal finance management web application built f
 │   │   ├── layout/AppShell.tsx    # Persistent desktop sidebar + mobile drawer
 │   │   └── ui/                    # Reusable shadcn/ui primitives
 │   ├── context/
-│   │   └── FinanceContext.tsx     # Unified Supabase + Demo Mode state & CRUD provider
-│   ├── data/
-│   │   └── demoData.ts            # 67 realistic Indian transactions spanning 3 months
+│   │   └── FinanceContext.tsx     # Supabase session and finance data provider
 │   ├── lib/
 │   │   ├── analytics.ts           # Deterministic metrics, MoM deltas, insights & Smart Alerts
 │   │   ├── categories.ts          # 16 Indian default categories & financial goals
@@ -50,7 +48,6 @@ Pennywise is a privacy-first personal finance management web application built f
 │   │       ├── dateUtils.ts       # Indian date & currency string parsing
 │   │       └── dedupe.ts          # Reference ID & fuzzy transaction duplicate detection
 │   └── pages/                     # Landing, Auth, Onboarding, Dashboard, Transactions, Import, Budgets, Insights, Penny AI, Notifications, Settings
-├── .env.example
 └── vercel.json
 ```
 
@@ -64,17 +61,7 @@ Pennywise is a privacy-first personal finance management web application built f
 npm install
 ```
 
-### 2. Run Locally (Instant Demo Mode)
-
-You can run Pennywise immediately without configuring any external services:
-
-```bash
-npm run dev
-```
-
-Click **Explore Demo** on the landing page (or **Explore Live Demo** on `/auth`) to explore 67 realistic Indian sample transactions spanning 3 months, pre-configured budgets, smart alerts, and Penny AI.
-
-### 3. Connect Supabase (Full Auth + Cloud Persistence)
+### 2. Configure Supabase
 
 1. Create a free project at [supabase.com](https://supabase.com).
 2. Open the **SQL Editor** in your Supabase dashboard and execute [`supabase/schema.sql`](./supabase/schema.sql). This creates:
@@ -82,24 +69,13 @@ Click **Explore Demo** on the landing page (or **Explore Live Demo** on `/auth`)
    - Indexes and check constraints
    - Row Level Security (RLS) policies on every table (`auth.uid() = user_id`)
    - Auto-provisioning trigger `handle_new_user()` for profiles and 16 default categories on signup
-3. Copy `.env.example` to `.env.local` and add your keys:
+3. Create `.env.local` and add your public Supabase project settings:
    ```env
    VITE_SUPABASE_URL=https://your-project-id.supabase.co
    VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
    ```
    *(Never put your Supabase `service_role` key in frontend code.)*
-4. Restart `npm run dev`.
-
----
-
-## Demo Account & Sample Data Instructions
-
-- **Instant Demo:** Click **Explore Demo** on `/` or `/auth`. No registration required.
-- **Included Sample Data:** 67 transactions across 3 months (TechNova salary credits, NoBroker rent, Groww SIP, Swiggy, Zomato, Blinkit, Zepto, Uber, Metro, Amazon, Myntra, Netflix, Spotify, BESCOM, Airtel Fiber, Apollo Pharmacy, IndiGo, and an unreviewed UPI P2P transfer).
-- **Try Importing:**
-  - Go to **Import Data → SMS Alerts** and click **Load Sample SMS Alerts** to test multi-message extraction and duplicate detection.
-  - Go to **Import Data → CSV Statement** and click **Load Sample Bank CSV** to test automatic header mapping and manual overrides.
-- **Reset Anytime:** Click **Reset Demo Data** in the sidebar or **Settings**.
+4. Run `npm run dev`, then open the local URL and sign in or create an account.
 
 ---
 
@@ -133,7 +109,7 @@ npm run build
 
 ## Completed Features
 
-- **Module A — Auth & Onboarding:** Supabase signup/login/logout, onboarding wizard (income, budget, savings goal, currency, financial goal), persistent profile, and one-click Demo Mode.
+- **Module A — Auth & Onboarding:** Supabase signup/login/logout, onboarding wizard (income, budget, savings goal, currency, financial goal), and a persistent profile.
 - **Module B — Ingestion Engine:** Multi-SMS Indian bank/UPI parser, drag-and-drop CSV parser with header auto-detection and manual column mapping, PDF.js text extractor with explicit scanned-PDF OCR warning, duplicate detection, and editable review table.
 - **Module C — Hybrid Categorization:** 16 Indian categories, priority-ordered engine (user rules → Indian merchant catalog → keywords → description analysis), confidence scores, "Needs review" flags, custom categories, and automatic rule learning from manual corrections.
 - **Module D — Dashboard:** 5 KPI cards, date presets (`This week`, `This month`, `Last month`, `Last 3 months`, `Custom`), Recharts Income vs Expenses, Category Breakdown, Daily Activity, Budget Utilization, dynamic data-backed insights, and Recent Transactions.

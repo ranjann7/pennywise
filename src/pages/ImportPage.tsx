@@ -28,19 +28,6 @@ import { extractTransactionsFromPdf, type PdfExtractionResult } from '@/lib/pars
 import { parseSmsBatch } from '@/lib/parsers/smsParser';
 import type { ParsedTransactionCandidate } from '@/types/finance';
 
-const SAMPLE_SMS_BLOCK = `Rs.450.00 debited from A/c XX1234 on 10-Dec-2026 to SWIGGY. UPI Ref: 123456789012.
-INR 1,200.00 spent on your card ending 4567 at AMAZON on 09-Dec-2026.
-Rs.5000 credited to your account through UPI.
-INR 349.00 debited from A/c XX1234 on 08-Dec-2026 to BLINKIT via UPI. Ref No: 634309112233.
-Rs. 1,499.00 debited via NetBanking towards AIRTEL FIBER on 07-Dec-2026.`;
-
-const SAMPLE_CSV_CONTENT = `Txn Date,Narration,Ref No,Debit,Credit,Closing Balance
-09/12/2026,UPI/DR/634312/ZOMATO/YESB,634312001,640.00,,42150.00
-08/12/2026,UPI/DR/634211/ZEPTO/HDFC,634211002,485.00,,42790.00
-07/12/2026,UPI/DR/634109/UBER INDIA/ICICI,634109003,310.00,,43275.00
-05/12/2026,NEFT/CR/SALARY FREELANCE PAYOUT,NEFT88210,,12500.00,43585.00
-04/12/2026,POS/4567/APOLLO PHARMACY,POS99120,540.00,,31085.00`;
-
 const MAX_CSV_BYTES = 5 * 1024 * 1024;
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 
@@ -222,6 +209,8 @@ export function ImportPage() {
       setImportSuccess(
         `Successfully imported ${count} transaction${count === 1 ? '' : 's'} into your ledger.`
       );
+    } catch {
+      setErrorMsg('Could not save your transactions. Please try again.');
     } finally {
       setImporting(false);
     }
@@ -289,23 +278,11 @@ export function ImportPage() {
         <TabsContent value="sms" className="space-y-4">
           <Card>
             <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <CardTitle>Indian Bank & UPI SMS Parser</CardTitle>
-                  <CardDescription>
-                    Paste one or multiple SMS alerts (HDFC, ICICI, SBI, Axis, Kotak, UPI,
-                    Card alerts). Missing fields are flagged for verification—never guessed.
-                  </CardDescription>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => setSmsText(SAMPLE_SMS_BLOCK)}
-                >
-                  Load Sample SMS Alerts
-                </Button>
-              </div>
+              <CardTitle>Indian Bank & UPI SMS Parser</CardTitle>
+              <CardDescription>
+                Paste one or multiple SMS alerts (HDFC, ICICI, SBI, Axis, Kotak, UPI,
+                Card alerts). Missing fields are flagged for verification—never guessed.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <Label htmlFor="sms-input">Paste SMS Messages</Label>
@@ -314,7 +291,6 @@ export function ImportPage() {
                 rows={6}
                 value={smsText}
                 onChange={(e) => setSmsText(e.target.value)}
-                placeholder='e.g. "Rs.450.00 debited from A/c XX1234 on 10-Dec-2026 to SWIGGY. UPI Ref: 123456789012."'
                 className="font-mono text-xs"
               />
               <div className="flex justify-end">
@@ -331,23 +307,11 @@ export function ImportPage() {
         <TabsContent value="csv" className="space-y-4">
           <Card>
             <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <CardTitle>CSV Bank Statement Upload</CardTitle>
-                  <CardDescription>
-                    Auto-detects header rows and maps Indian bank columns (Date, Narration,
-                    Debit, Credit, Balance). You can adjust mappings manually below.
-                  </CardDescription>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => processCsvText(SAMPLE_CSV_CONTENT)}
-                >
-                  Load Sample Bank CSV
-                </Button>
-              </div>
+              <CardTitle>CSV Bank Statement Upload</CardTitle>
+              <CardDescription>
+                Auto-detects header rows and maps Indian bank columns (Date, Narration,
+                Debit, Credit, Balance). You can adjust mappings manually below.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <label

@@ -3,7 +3,6 @@ import {
   CheckCircle2,
   Trash2,
   Download,
-  RotateCcw,
   Shield,
   Sun,
   Moon,
@@ -22,13 +21,11 @@ export function SettingsPage() {
     categories,
     merchantRules,
     transactions,
-    isDemoMode,
     theme,
     toggleTheme,
     updateProfile,
     deleteMerchantRule,
     clearAllTransactions,
-    resetDemoData,
   } = useFinance();
 
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
@@ -271,12 +268,6 @@ export function SettingsPage() {
             Export Full JSON Backup
           </Button>
 
-          {isDemoMode && (
-            <Button variant="secondary" size="sm" onClick={resetDemoData}>
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset Demo Dataset
-            </Button>
-          )}
 
           {!confirmClear ? (
             <Button

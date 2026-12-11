@@ -8,9 +8,9 @@ import type {
   UserProfile,
 } from '@/types/finance';
 
-export const DEMO_PROFILE: UserProfile = {
-  id: 'demo-user-aarav',
-  email: 'aarav.sharma@pennywise.demo',
+export const FIXTURE_PROFILE: UserProfile = {
+  id: 'fixture-user',
+  email: 'fixture@example.com',
   full_name: 'Aarav Sharma',
   monthly_income: 68000,
   monthly_budget: 40000,
@@ -24,28 +24,28 @@ export const DEMO_PROFILE: UserProfile = {
   created_at: new Date().toISOString(),
 };
 
-export function createDemoCategories(): Category[] {
-  return DEFAULT_CATEGORY_SPECS.map((c) => ({ ...c, user_id: DEMO_PROFILE.id }));
+export function createFixtureCategories(): Category[] {
+  return DEFAULT_CATEGORY_SPECS.map((c) => ({ ...c, user_id: FIXTURE_PROFILE.id }));
 }
 
-export function createDemoMerchantRules(): MerchantRule[] {
+export function createFixtureMerchantRules(): MerchantRule[] {
   return [
     {
-      id: 'rule-demo-1',
-      user_id: DEMO_PROFILE.id,
+      id: 'fixture-rule-1',
+      user_id: FIXTURE_PROFILE.id,
       merchant_pattern: 'Third Wave Coffee',
       category_id: 'cat-food',
     },
     {
-      id: 'rule-demo-2',
-      user_id: DEMO_PROFILE.id,
+      id: 'fixture-rule-2',
+      user_id: FIXTURE_PROFILE.id,
       merchant_pattern: 'Groww SIP',
       category_id: 'cat-investments',
     },
   ];
 }
 
-export function createDemoBudgets(referenceDate = new Date()): Budget[] {
+export function createFixtureBudgets(referenceDate = new Date()): Budget[] {
   const curMonth = format(referenceDate, 'yyyy-MM');
   return [
     { id: 'bgt-1', category_id: 'cat-food', amount: 6000, month: curMonth },
@@ -73,7 +73,7 @@ interface RawSeedTx {
   needsReview?: boolean;
 }
 
-const DEMO_SEEDS: RawSeedTx[] = [
+const FIXTURE_SEEDS: RawSeedTx[] = [
   // ============ CURRENT MONTH (monthOffset: 0) ============
   { monthOffset: 0, day: 1, merchant: 'TechNova Pvt Ltd', description: 'NEFT Salary Credit - Dec Payroll', amount: 68000, type: 'credit', categoryId: 'cat-income', method: 'NEFT', ref: 'NEFT9981201' },
   { monthOffset: 0, day: 1, merchant: 'NoBroker Rent', description: 'UPI Rent transfer for 2BHK Koramangala', amount: 14000, type: 'debit', categoryId: 'cat-rent', method: 'UPI', ref: 'UPI610122301' },
@@ -148,10 +148,10 @@ const DEMO_SEEDS: RawSeedTx[] = [
   { monthOffset: 2, day: 29, merchant: 'Flipkart Refund', description: 'Returned phone case refund', amount: 599, type: 'credit', categoryId: 'cat-income', method: 'Credit Card' },
 ];
 
-export function createDemoTransactions(referenceDate = new Date()): Transaction[] {
+export function createFixtureTransactions(referenceDate = new Date()): Transaction[] {
   const maxDayCurMonth = referenceDate.getDate();
 
-  return DEMO_SEEDS.map((seed, idx) => {
+  return FIXTURE_SEEDS.map((seed, idx) => {
     const baseMonth = subMonths(referenceDate, seed.monthOffset);
     const clampedDay =
       seed.monthOffset === 0
@@ -168,8 +168,8 @@ export function createDemoTransactions(referenceDate = new Date()): Transaction[
     const txDate = format(safeDate, 'yyyy-MM-dd');
 
     return {
-      id: `demo-tx-${idx + 1}`,
-      user_id: DEMO_PROFILE.id,
+      id: `fixture-tx-${idx + 1}`,
+      user_id: FIXTURE_PROFILE.id,
       merchant: seed.merchant,
       description: seed.description,
       amount: seed.amount,
@@ -178,7 +178,7 @@ export function createDemoTransactions(referenceDate = new Date()): Transaction[
       payment_method: seed.method,
       transaction_date: txDate,
       reference_id: seed.ref,
-      source_type: 'demo' as const,
+      source_type: 'manual' as const,
       confidence_score: seed.confidence ?? 0.96,
       categorization_method: (seed.confidence
         ? 'description'

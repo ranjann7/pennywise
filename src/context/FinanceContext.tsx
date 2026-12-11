@@ -7,17 +7,9 @@ import React, {
   useState,
 } from 'react';
 import { format } from 'date-fns';
-import {
-  DEMO_PROFILE,
-  createDemoBudgets,
-  createDemoCategories,
-  createDemoMerchantRules,
-  createDemoTransactions,
-} from '@/data/demoData';
 import { generateSmartAlerts } from '@/lib/analytics';
 import { DEFAULT_CATEGORY_SPECS } from '@/lib/categories';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-import { generateId } from '@/lib/utils';
 import type {
   AlertItem,
   Budget,
@@ -27,52 +19,14 @@ import type {
   UserProfile,
 } from '@/types/finance';
 
-type AuthMode = 'guest' | 'demo' | 'supabase';
+type AuthMode = 'guest' | 'supabase';
 type ThemeMode = 'dark' | 'light';
 
-interface DemoStorageState {
-  profile: UserProfile;
-  categories: Category[];
-  transactions: Transaction[];
-  budgets: Budget[];
-  merchantRules: MerchantRule[];
-  dismissedAlertKeys: string[];
-  readAlertKeys: string[];
-}
-
-const DEMO_STORAGE_KEY = 'pennywise_demo_state_v1';
 const THEME_STORAGE_KEY = 'pennywise_theme_v1';
-
-function buildFreshDemoState(): DemoStorageState {
-  return {
-    profile: { ...DEMO_PROFILE },
-    categories: createDemoCategories(),
-    transactions: createDemoTransactions(),
-    budgets: createDemoBudgets(),
-    merchantRules: createDemoMerchantRules(),
-    dismissedAlertKeys: [],
-    readAlertKeys: [],
-  };
-}
-
-function loadDemoState(): DemoStorageState {
-  try {
-    const raw = localStorage.getItem(DEMO_STORAGE_KEY);
-    if (!raw) return buildFreshDemoState();
-    const parsed = JSON.parse(raw) as DemoStorageState;
-    if (!parsed.profile || !Array.isArray(parsed.transactions)) {
-      return buildFreshDemoState();
-    }
-    return parsed;
-  } catch {
-    return buildFreshDemoState();
-  }
-}
 
 interface FinanceContextValue {
   authMode: AuthMode;
   loading: boolean;
-  isDemoMode: boolean;
   isSupabaseReady: boolean;
   theme: ThemeMode;
   toggleTheme: () => void;
@@ -86,13 +40,11 @@ interface FinanceContextValue {
   unreadAlertCount: number;
 
   // Auth actions
-  enterDemoMode: () => void;
-  resetDemoData: () => void;
   signUpWithEmail: (params: {
     email: string;
     password: string;
     fullName: string;
-  }) => Promise<{ error?: string }>;
+  }) => Promise<{ error?: string; needsEmailConfirmation?: boolean }>;
   signInWithEmail: (params: {
     email: string;
     password: string;
@@ -175,34 +127,6 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
 
-  // Persist demo state whenever in demo mode
-  useEffect(() => {
-    if (authMode !== 'demo' || !profile) return;
-    const state: DemoStorageState = {
-      profile,
-      categories,
-      transactions,
-      budgets,
-      merchantRules,
-      dismissedAlertKeys,
-      readAlertKeys,
-    };
-    try {
-      localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // ignore quota errors
-    }
-  }, [
-    authMode,
-    profile,
-    categories,
-    transactions,
-    budgets,
-    merchantRules,
-    dismissedAlertKeys,
-    readAlertKeys,
-  ]);
-
   const loadSupabaseUserData = useCallback(async (userId: string, email?: string) => {
     if (!supabase) return;
     setLoading(true);
@@ -283,20 +207,6 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // Check if user previously entered demo mode in this browser
-      const hasDemoFlag = localStorage.getItem('pennywise_active_demo') === 'true';
-      if (hasDemoFlag && mounted) {
-        const state = loadDemoState();
-        setProfile(state.profile);
-        setCategories(state.categories);
-        setTransactions(state.transactions);
-        setBudgets(state.budgets);
-        setMerchantRules(state.merchantRules);
-        setDismissedAlertKeys(state.dismissedAlertKeys ?? []);
-        setReadAlertKeys(state.readAlertKeys ?? []);
-        setAuthMode('demo');
-      }
-
       if (mounted) setLoading(false);
     }
 
@@ -306,7 +216,6 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       isSupabaseConfigured && supabase
         ? supabase.auth.onAuthStateChange((_event, session) => {
             if (session?.user) {
-              localStorage.removeItem('pennywise_active_demo');
               void loadSupabaseUserData(session.user.id, session.user.email);
             } else {
               setAuthMode((prev) => {
@@ -326,33 +235,6 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     };
   }, [loadSupabaseUserData]);
 
-  const enterDemoMode = useCallback(() => {
-    const state = loadDemoState();
-    localStorage.setItem('pennywise_active_demo', 'true');
-    setProfile(state.profile);
-    setCategories(state.categories);
-    setTransactions(state.transactions);
-    setBudgets(state.budgets);
-    setMerchantRules(state.merchantRules);
-    setDismissedAlertKeys(state.dismissedAlertKeys ?? []);
-    setReadAlertKeys(state.readAlertKeys ?? []);
-    setAuthMode('demo');
-  }, []);
-
-  const resetDemoData = useCallback(() => {
-    const fresh = buildFreshDemoState();
-    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(fresh));
-    localStorage.setItem('pennywise_active_demo', 'true');
-    setProfile(fresh.profile);
-    setCategories(fresh.categories);
-    setTransactions(fresh.transactions);
-    setBudgets(fresh.budgets);
-    setMerchantRules(fresh.merchantRules);
-    setDismissedAlertKeys([]);
-    setReadAlertKeys([]);
-    setAuthMode('demo');
-  }, []);
-
   const signUpWithEmail = useCallback(
     async ({
       email,
@@ -365,8 +247,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }) => {
       if (!isSupabaseConfigured || !supabase) {
         return {
-          error:
-            'Supabase environment variables are not configured. Use Demo Mode or add VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY.',
+          error: 'Account access is temporarily unavailable. Please try again later.',
         };
       }
       const { data, error } = await supabase.auth.signUp({
@@ -378,7 +259,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       if (data.user && data.session) {
         await loadSupabaseUserData(data.user.id, data.user.email);
       }
-      return {};
+      return { needsEmailConfirmation: !data.session };
     },
     [loadSupabaseUserData]
   );
@@ -387,8 +268,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     async ({ email, password }: { email: string; password: string }) => {
       if (!isSupabaseConfigured || !supabase) {
         return {
-          error:
-            'Supabase environment variables are not configured. Use Demo Mode or add VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY.',
+          error: 'Account access is temporarily unavailable. Please try again later.',
         };
       }
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -405,7 +285,6 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    localStorage.removeItem('pennywise_active_demo');
     if (authMode === 'supabase' && supabase) {
       await supabase.auth.signOut();
     }
@@ -415,22 +294,24 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     setCategories([]);
     setBudgets([]);
     setMerchantRules([]);
+    setDismissedAlertKeys([]);
+    setReadAlertKeys([]);
+    setPersistedAlerts([]);
   }, [authMode]);
 
   const updateProfile = useCallback(
     async (updates: Partial<UserProfile>) => {
-      if (!profile) return { error: 'No active profile' };
-      const next = { ...profile, ...updates };
-      setProfile(next);
-
-      if (authMode === 'supabase' && supabase) {
-        const { email: _ignored, ...dbUpdates } = next;
-        const { error } = await supabase
-          .from('profiles')
-          .update(dbUpdates)
-          .eq('id', profile.id);
-        if (error) return { error: error.message };
+      if (authMode !== 'supabase' || !supabase || !profile) {
+        return { error: 'Sign in to update your profile.' };
       }
+
+      const { email: _ignored, ...dbUpdates } = updates;
+      const { error } = await supabase
+        .from('profiles')
+        .update(dbUpdates)
+        .eq('id', profile.id);
+      if (error) return { error: error.message };
+      setProfile((current) => current?.id === profile.id ? { ...current, ...updates } : current);
       return {};
     },
     [authMode, profile]
@@ -455,60 +336,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
   const addTransaction = useCallback(
     async (tx: Omit<Transaction, 'id' | 'created_at' | 'user_id'>) => {
-      if (authMode === 'supabase' && supabase && profile) {
-        const { data, error } = await supabase
-          .from('transactions')
-          .insert({
-            user_id: profile.id,
-            merchant: tx.merchant,
-            description: tx.description,
-            amount: tx.amount,
-            transaction_type: tx.transaction_type,
-            category_id: tx.category_id,
-            payment_method: tx.payment_method,
-            transaction_date: tx.transaction_date,
-            reference_id: tx.reference_id ?? null,
-            account_ref: tx.account_ref ?? null,
-            source_type: tx.source_type,
-            confidence_score: tx.confidence_score,
-            categorization_method: tx.categorization_method,
-            is_reviewed: tx.is_reviewed,
-          })
-          .select('*')
-          .single();
+      if (authMode !== 'supabase' || !supabase || !profile) return;
 
-        if (!error && data) {
-          const inserted = {
-            ...(data as Transaction),
-            amount: Number((data as Transaction).amount),
-            confidence_score: Number((data as Transaction).confidence_score),
-          };
-          setTransactions((prev) => [inserted, ...prev]);
-        }
-        return;
-      }
-
-      const newTx: Transaction = {
-        ...tx,
-        id: generateId('tx'),
-        user_id: profile?.id,
-        created_at: new Date().toISOString(),
-      };
-      setTransactions((prev) =>
-        [newTx, ...prev].sort((a, b) =>
-          b.transaction_date.localeCompare(a.transaction_date)
-        )
-      );
-    },
-    [authMode, profile]
-  );
-
-  const bulkImportTransactions = useCallback(
-    async (items: Array<Omit<Transaction, 'id' | 'created_at' | 'user_id'>>) => {
-      if (items.length === 0) return 0;
-
-      if (authMode === 'supabase' && supabase && profile) {
-        const rows = items.map((tx) => ({
+      const { data, error } = await supabase
+        .from('transactions')
+        .insert({
           user_id: profile.id,
           merchant: tx.merchant,
           description: tx.description,
@@ -523,40 +355,62 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           confidence_score: tx.confidence_score,
           categorization_method: tx.categorization_method,
           is_reviewed: tx.is_reviewed,
-        }));
-        const { data, error } = await supabase
-          .from('transactions')
-          .insert(rows)
-          .select('*');
-        if (!error && data) {
-          const inserted = (data as Transaction[]).map((t) => ({
-            ...t,
-            amount: Number(t.amount),
-            confidence_score: Number(t.confidence_score),
-          }));
-          setTransactions((prev) =>
-            [...inserted, ...prev].sort((a, b) =>
-              b.transaction_date.localeCompare(a.transaction_date)
-            )
-          );
-          return inserted.length;
-        }
-        return 0;
-      }
+        })
+        .select('*')
+        .single();
 
-      const nowIso = new Date().toISOString();
-      const created: Transaction[] = items.map((tx) => ({
-        ...tx,
-        id: generateId('tx'),
-        user_id: profile?.id,
-        created_at: nowIso,
+      if (!error && data) {
+        const inserted = {
+          ...(data as Transaction),
+          amount: Number((data as Transaction).amount),
+          confidence_score: Number((data as Transaction).confidence_score),
+        };
+        setTransactions((prev) => [inserted, ...prev]);
+      }
+    },
+    [authMode, profile]
+  );
+
+  const bulkImportTransactions = useCallback(
+    async (items: Array<Omit<Transaction, 'id' | 'created_at' | 'user_id'>>) => {
+      if (items.length === 0) return 0;
+
+      if (authMode !== 'supabase' || !supabase || !profile) throw new Error('Sign in to import transactions.');
+
+      const rows = items.map((tx) => ({
+        user_id: profile.id,
+        merchant: tx.merchant,
+        description: tx.description,
+        amount: tx.amount,
+        transaction_type: tx.transaction_type,
+        category_id: tx.category_id,
+        payment_method: tx.payment_method,
+        transaction_date: tx.transaction_date,
+        reference_id: tx.reference_id ?? null,
+        account_ref: tx.account_ref ?? null,
+        source_type: tx.source_type,
+        confidence_score: tx.confidence_score,
+        categorization_method: tx.categorization_method,
+        is_reviewed: tx.is_reviewed,
       }));
-      setTransactions((prev) =>
-        [...created, ...prev].sort((a, b) =>
-          b.transaction_date.localeCompare(a.transaction_date)
-        )
-      );
-      return created.length;
+      const { data, error } = await supabase
+        .from('transactions')
+        .insert(rows)
+        .select('*');
+      if (!error && data) {
+        const inserted = (data as Transaction[]).map((t) => ({
+          ...t,
+          amount: Number(t.amount),
+          confidence_score: Number(t.confidence_score),
+        }));
+        setTransactions((prev) =>
+          [...inserted, ...prev].sort((a, b) =>
+            b.transaction_date.localeCompare(a.transaction_date)
+          )
+        );
+        return inserted.length;
+      }
+      throw new Error(error?.message ?? 'No transactions were saved. Please try again.');
     },
     [authMode, profile]
   );
@@ -566,45 +420,28 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       const cleaned = merchantPattern.trim();
       if (!cleaned) return;
 
-      if (authMode === 'supabase' && supabase && profile) {
-        const { data } = await supabase
-          .from('merchant_rules')
-          .upsert(
-            {
-              user_id: profile.id,
-              merchant_pattern: cleaned,
-              category_id: categoryId,
-            },
-            { onConflict: 'user_id,merchant_pattern' }
-          )
-          .select('*')
-          .single();
-        if (data) {
-          setMerchantRules((prev) => {
-            const filtered = prev.filter(
-              (r) => r.merchant_pattern.toLowerCase() !== cleaned.toLowerCase()
-            );
-            return [...filtered, data as MerchantRule];
-          });
-        }
-        return;
-      }
+      if (authMode !== 'supabase' || !supabase || !profile) return;
 
-      setMerchantRules((prev) => {
-        const filtered = prev.filter(
-          (r) => r.merchant_pattern.toLowerCase() !== cleaned.toLowerCase()
-        );
-        return [
-          ...filtered,
+      const { data } = await supabase
+        .from('merchant_rules')
+        .upsert(
           {
-            id: generateId('rule'),
-            user_id: profile?.id,
+            user_id: profile.id,
             merchant_pattern: cleaned,
             category_id: categoryId,
-            created_at: new Date().toISOString(),
           },
-        ];
-      });
+          { onConflict: 'user_id,merchant_pattern' }
+        )
+        .select('*')
+        .single();
+      if (data) {
+        setMerchantRules((prev) => {
+          const filtered = prev.filter(
+            (r) => r.merchant_pattern.toLowerCase() !== cleaned.toLowerCase()
+          );
+          return [...filtered, data as MerchantRule];
+        });
+      }
     },
     [authMode, profile]
   );
@@ -733,87 +570,53 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       );
       if (exists) return exists;
 
-      if (authMode === 'supabase' && supabase && profile) {
-        const { data, error } = await supabase
-          .from('categories')
-          .insert({
-            user_id: profile.id,
-            name: trimmed,
-            color,
-            icon,
-            is_default: false,
-          })
-          .select('*')
-          .single();
-        if (!error && data) {
-          const cat = data as Category;
-          setCategories((prev) => [...prev, cat]);
-          return cat;
-        }
-        return null;
-      }
+      if (authMode !== 'supabase' || !supabase || !profile) return null;
 
-      const cat: Category = {
-        id: generateId('cat'),
-        user_id: profile?.id,
-        name: trimmed,
-        color,
-        icon,
-        is_default: false,
-      };
-      setCategories((prev) => [...prev, cat]);
-      return cat;
+      const { data, error } = await supabase
+        .from('categories')
+        .insert({
+          user_id: profile.id,
+          name: trimmed,
+          color,
+          icon,
+          is_default: false,
+        })
+        .select('*')
+        .single();
+      if (!error && data) {
+        const cat = data as Category;
+        setCategories((prev) => [...prev, cat]);
+        return cat;
+      }
+      return null;
     },
     [authMode, categories, profile]
   );
 
   const upsertBudget = useCallback(
     async (categoryId: string, amount: number, month = format(new Date(), 'yyyy-MM')) => {
-      if (authMode === 'supabase' && supabase && profile) {
-        const { data } = await supabase
-          .from('budgets')
-          .upsert(
-            {
-              user_id: profile.id,
-              category_id: categoryId,
-              amount,
-              month,
-            },
-            { onConflict: 'user_id,category_id,month' }
-          )
-          .select('*')
-          .single();
-        if (data) {
-          const bgt = { ...(data as Budget), amount: Number((data as Budget).amount) };
-          setBudgets((prev) => [
-            ...prev.filter((b) => !(b.category_id === categoryId && b.month === month)),
-            bgt,
-          ]);
-        }
-        return;
-      }
+      if (authMode !== 'supabase' || !supabase || !profile) return;
 
-      setBudgets((prev) => {
-        const existing = prev.find(
-          (b) => b.category_id === categoryId && b.month === month
-        );
-        if (existing) {
-          return prev.map((b) =>
-            b.id === existing.id ? { ...b, amount } : b
-          );
-        }
-        return [
-          ...prev,
+      const { data } = await supabase
+        .from('budgets')
+        .upsert(
           {
-            id: generateId('bgt'),
-            user_id: profile?.id,
+            user_id: profile.id,
             category_id: categoryId,
             amount,
             month,
-            created_at: new Date().toISOString(),
           },
-        ];
-      });
+          { onConflict: 'user_id,category_id,month' }
+        )
+        .select('*')
+        .single();
+      if (data) {
+        const bgt = { ...(data as Budget), amount: Number((data as Budget).amount) };
+        setBudgets((prev) => [
+          ...prev.filter((b) => !(b.category_id === categoryId && b.month === month)),
+          bgt,
+        ]);
+      }
     },
     [authMode, profile]
   );
@@ -890,7 +693,6 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const value: FinanceContextValue = {
     authMode,
     loading,
-    isDemoMode: authMode === 'demo',
     isSupabaseReady: isSupabaseConfigured,
     theme,
     toggleTheme,
@@ -901,8 +703,6 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     alerts,
     merchantRules,
     unreadAlertCount,
-    enterDemoMode,
-    resetDemoData,
     signUpWithEmail,
     signInWithEmail,
     signOut,

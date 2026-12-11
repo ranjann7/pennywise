@@ -14,7 +14,7 @@ export type PaymentMethod =
   | 'Cash'
   | 'Bank Transfer';
 
-export type SourceType = 'sms' | 'csv' | 'pdf' | 'manual' | 'demo';
+export type SourceType = 'sms' | 'csv' | 'pdf' | 'manual';
 
 export type CategorizationMethod =
   | 'merchant'

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEMO_PROFILE,
-  createDemoBudgets,
-  createDemoCategories,
-  createDemoMerchantRules,
-  createDemoTransactions,
-} from '@/data/demoData';
+  FIXTURE_PROFILE,
+  createFixtureBudgets,
+  createFixtureCategories,
+  createFixtureMerchantRules,
+  createFixtureTransactions,
+} from './fixtures/finance';
 import {
   buildDateRangeFromPreset,
   computeFinancialAnalytics,
@@ -26,8 +26,8 @@ describe('Indian currency formatting', () => {
 });
 
 describe('SMS ingestion parser', () => {
-  const categories = createDemoCategories();
-  const rules = createDemoMerchantRules();
+  const categories = createFixtureCategories();
+  const rules = createFixtureMerchantRules();
 
   it('extracts debit, credit, UPI ref, card ending, and flags missing dates', () => {
     const raw = [
@@ -66,7 +66,7 @@ describe('SMS ingestion parser', () => {
   });
 
   it('detects duplicates matching existing reference_id', () => {
-    const existing = createDemoTransactions(new Date('2026-12-10T10:00:00'));
+    const existing = createFixtureTransactions(new Date('2026-12-10T10:00:00'));
     const parsed = parseSmsBatch({
       rawText:
         'Rs.450.00 debited from A/c XX1234 on 10-Dec-2026 to SWIGGY. UPI Ref: 123456789012.',
@@ -80,8 +80,8 @@ describe('SMS ingestion parser', () => {
 });
 
 describe('CSV statement ingestion', () => {
-  const categories = createDemoCategories();
-  const rules = createDemoMerchantRules();
+  const categories = createFixtureCategories();
+  const rules = createFixtureMerchantRules();
 
   it('auto-detects header row past metadata lines and maps columns', () => {
     const csv = `Account Statement - HDFC Bank
@@ -114,7 +114,7 @@ Txn Date,Narration,Ref No,Debit,Credit,Closing Balance
 });
 
 describe('Hybrid categorization & merchant rules', () => {
-  const categories = createDemoCategories();
+  const categories = createFixtureCategories();
 
   it('prioritizes user-defined merchant rules over built-in patterns', () => {
     const customRule = [
@@ -154,11 +154,11 @@ describe('Hybrid categorization & merchant rules', () => {
 
 describe('Analytics, alerts, and Penny AI', () => {
   const refDate = new Date('2026-12-10T10:00:00');
-  const categories = createDemoCategories();
-  const transactions = createDemoTransactions(refDate);
-  const budgets = createDemoBudgets(refDate);
+  const categories = createFixtureCategories();
+  const transactions = createFixtureTransactions(refDate);
+  const budgets = createFixtureBudgets(refDate);
 
-  it('calculates real totals, category breakdown, and alerts for demo data', () => {
+  it('calculates totals, category breakdown, and alerts for the fixture ledger', () => {
     const range = buildDateRangeFromPreset('this_month', refDate);
     const filtered = filterTransactionsByDateRange(transactions, range);
 
@@ -166,7 +166,7 @@ describe('Analytics, alerts, and Penny AI', () => {
       allTransactions: transactions,
       filteredTransactions: filtered,
       categories,
-      profile: DEMO_PROFILE,
+      profile: FIXTURE_PROFILE,
       range,
       referenceDate: refDate,
     });
@@ -180,7 +180,7 @@ describe('Analytics, alerts, and Penny AI', () => {
       allTransactions: transactions,
       categories,
       budgets,
-      profile: DEMO_PROFILE,
+      profile: FIXTURE_PROFILE,
       existingAlerts: [],
       referenceDate: refDate,
     });
@@ -194,7 +194,7 @@ describe('Analytics, alerts, and Penny AI', () => {
       question: 'Where did most of my money go this month?',
       transactions,
       categories,
-      profile: DEMO_PROFILE,
+      profile: FIXTURE_PROFILE,
       useOptionalCloudAi: false,
     });
 
