@@ -79,6 +79,21 @@ npm install
 
 ---
 
+## Google Sign-in and Account Linking
+
+1. Create a Google OAuth **Web application** with the Pennywise origin
+   (`https://pennywise-nine-sigma.vercel.app`) and the callback URL shown by
+   Supabase under **Authentication → Sign In / Providers → Google**.
+2. Save the Google OAuth client ID and secret in the Supabase Google provider settings.
+3. In **Authentication → URL Configuration**, allow the app's exact `/auth` and
+   `/settings` URLs for each deployment where Google sign-in should work.
+4. Enable **Allow manual linking** under **Sign In / Providers** to support
+   **Settings → Sign-in methods → Link Google account**. Users should sign in to
+   their existing Pennywise account before linking so the new login opens the
+   same ledger. Supabase manages the identity association.
+
+The app displays the Google controls when the Supabase Google provider is enabled.
+
 ## Testing & Production Build
 
 ```bash

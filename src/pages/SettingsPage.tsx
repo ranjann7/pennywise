@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Trash2,
@@ -14,10 +14,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useFinance } from '@/context/FinanceContext';
 import { FINANCIAL_GOALS } from '@/lib/categories';
+import { getGoogleRedirectError, supabase } from '@/lib/supabase';
 
 export function SettingsPage() {
   const {
     profile,
+    googleAvailable,
     categories,
     merchantRules,
     transactions,
@@ -40,6 +42,42 @@ export function SettingsPage() {
   );
   const [saved, setSaved] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+
+  const [googleLinked, setGoogleLinked] = useState<boolean | null>(null);
+  const [googleStarting, setGoogleStarting] = useState(false);
+  const [googleError, setGoogleError] = useState(getGoogleRedirectError);
+  const profileId = profile?.id;
+
+  useEffect(() => {
+    if (!googleAvailable || !profileId || !supabase) return;
+    let active = true;
+    void supabase.auth.getUserIdentities().then(({ data, error }) => {
+      if (!active) return;
+      if (error) {
+        setGoogleError('Could not check the Google connection. Reload the page and try again.');
+      } else {
+        setGoogleLinked(data.identities.some(({ provider }) => provider === 'google'));
+      }
+    });
+    return () => { active = false; };
+  }, [googleAvailable, profileId]);
+
+  const handleLinkGoogle = async () => {
+    if (!supabase || !googleAvailable || googleLinked !== false) return;
+    setGoogleError(null);
+    setGoogleStarting(true);
+    const { error } = await supabase.auth.linkIdentity({
+      provider: 'google',
+      options: {
+        redirectTo: new URL('/settings', window.location.origin).href,
+        queryParams: { prompt: 'select_account' },
+      },
+    });
+    if (error) {
+      setGoogleError(error.message);
+      setGoogleStarting(false);
+    }
+  };
 
   if (!profile) return null;
 
@@ -86,6 +124,28 @@ export function SettingsPage() {
           Manage your financial profile, learned merchant rules, appearance, and data controls.
         </p>
       </div>
+
+      {googleAvailable && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Sign-in methods</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-text-secondary">
+                {googleLinked ? 'Google is connected to this Pennywise account.'
+                  : 'Connect Google to sign in to this account and keep your existing ledger.'}
+              </p>
+              {googleLinked === false && (
+                <Button variant="outline" size="sm" onClick={handleLinkGoogle} disabled={googleStarting}>
+                  {googleStarting ? 'Connecting…' : 'Link Google account'}
+                </Button>
+              )}
+            </div>
+            {googleError && <p role="alert" className="text-xs text-rose-400">{googleError}</p>}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Profile Settings */}
       <Card>

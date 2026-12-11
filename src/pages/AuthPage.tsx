@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Info, Loader2 } from 'lucide-react';
 import { PennywiseLogo } from '@/components/brand/PennywiseLogo';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFinance } from '@/context/FinanceContext';
+import { getGoogleRedirectError, supabase } from '@/lib/supabase';
 
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email address'),
@@ -31,8 +32,10 @@ export function AuthPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [signupNotice, setSignupNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [googleStarting, setGoogleStarting] = useState(false);
+  const [googleError, setGoogleError] = useState(getGoogleRedirectError);
 
-  const { signInWithEmail, signUpWithEmail, isSupabaseReady } = useFinance();
+  const { signInWithEmail, signUpWithEmail, isSupabaseReady, googleAvailable, profile, loading } = useFinance();
   const navigate = useNavigate();
 
   const loginForm = useForm<LoginValues>({
@@ -74,6 +77,24 @@ export function AuthPage() {
     navigate('/onboarding');
   };
 
+  const handleGoogle = async () => {
+    if (!supabase || !googleAvailable) return;
+    setGoogleError(null);
+    setGoogleStarting(true);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: new URL('/auth', window.location.origin).href },
+    });
+    if (error) {
+      setGoogleError(error.message);
+      setGoogleStarting(false);
+    }
+  };
+
+  if (!loading && profile) {
+    return <Navigate to={profile.onboarding_completed ? '/dashboard' : '/onboarding'} replace />;
+  }
+
   return (
     <div className="min-h-screen bg-bg-primary flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-md space-y-6">
@@ -97,6 +118,15 @@ export function AuthPage() {
                 <span>Account access is temporarily unavailable. Please try again later.</span>
               </div>
             )}
+
+            {googleAvailable && (
+              <Button type="button" variant="outline" className="w-full" onClick={handleGoogle}
+                disabled={googleStarting || submitting}>
+                {googleStarting && <Loader2 className="h-4 w-4 animate-spin" />}
+                Continue with Google
+              </Button>
+            )}
+            {googleError && <p role="alert" className="text-xs text-rose-400">{googleError}</p>}
 
             <Tabs value={tab} onValueChange={(v) => setTab(v as 'login' | 'signup')}>
               <TabsList className="grid w-full grid-cols-2">
@@ -143,7 +173,7 @@ export function AuthPage() {
                     </p>
                   )}
 
-                  <Button type="submit" className="w-full" disabled={submitting || !isSupabaseReady}>
+                  <Button type="submit" className="w-full" disabled={submitting || googleStarting || !isSupabaseReady}>
                     {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                     Log In
                   </Button>
@@ -206,7 +236,7 @@ export function AuthPage() {
                     </p>
                   )}
 
-                  <Button type="submit" className="w-full" disabled={submitting || !isSupabaseReady}>
+                  <Button type="submit" className="w-full" disabled={submitting || googleStarting || !isSupabaseReady}>
                     {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                     Create Account
                   </Button>

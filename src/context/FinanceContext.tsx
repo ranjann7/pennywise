@@ -9,7 +9,7 @@ import React, {
 import { format } from 'date-fns';
 import { generateSmartAlerts } from '@/lib/analytics';
 import { DEFAULT_CATEGORY_SPECS } from '@/lib/categories';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { isGoogleAuthEnabled, isSupabaseConfigured, supabase } from '@/lib/supabase';
 import type {
   AlertItem,
   Budget,
@@ -28,6 +28,7 @@ interface FinanceContextValue {
   authMode: AuthMode;
   loading: boolean;
   isSupabaseReady: boolean;
+  googleAvailable: boolean;
   theme: ThemeMode;
   toggleTheme: () => void;
 
@@ -99,6 +100,7 @@ interface FinanceContextValue {
 const FinanceContext = createContext<FinanceContextValue | undefined>(undefined);
 
 export function FinanceProvider({ children }: { children: React.ReactNode }) {
+  const [googleAvailable, setGoogleAvailable] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>('guest');
   const [loading, setLoading] = useState<boolean>(true);
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -191,6 +193,14 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void isGoogleAuthEnabled(controller.signal).then((available) => {
+      if (!controller.signal.aborted) setGoogleAvailable(available);
+    });
+    return () => controller.abort();
   }, []);
 
   // Initialize session on mount
@@ -694,6 +704,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     authMode,
     loading,
     isSupabaseReady: isSupabaseConfigured,
+    googleAvailable,
     theme,
     toggleTheme,
     profile,
