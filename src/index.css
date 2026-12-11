@@ -14,40 +14,47 @@
   --color-text-secondary: var(--pw-text-secondary);
   --color-text-muted: var(--pw-text-muted);
   --color-accent: var(--pw-accent);
+  --color-on-accent: var(--pw-on-accent);
   --color-accent-hover: var(--pw-accent-hover);
   --color-accent-muted: var(--pw-accent-muted);
 }
 
 :root,
 .dark {
-  --pw-bg-primary: #070b14;
-  --pw-bg-secondary: #0b1120;
-  --pw-bg-card: #0f172a;
-  --pw-bg-elevated: #162033;
-  --pw-border-subtle: rgba(148, 163, 184, 0.14);
-  --pw-border-strong: rgba(148, 163, 184, 0.25);
-  --pw-text-primary: #f1f5f9;
-  --pw-text-secondary: #cbd5e1;
-  --pw-text-muted: #64748b;
-  --pw-accent: #14b8a6;
-  --pw-accent-hover: #0d9488;
-  --pw-accent-muted: rgba(20, 184, 166, 0.14);
+  --pw-bg-primary: #131917;
+  --pw-bg-secondary: #171e1b;
+  --pw-bg-card: #1c2520;
+  --pw-bg-elevated: #28342d;
+  --pw-border-subtle: rgba(172, 195, 178, 0.16);
+  --pw-border-strong: rgba(172, 195, 178, 0.29);
+  --pw-text-primary: #eef3ee;
+  --pw-text-secondary: #c2cec5;
+  --pw-text-muted: #9aa99d;
+  --pw-accent: #79cca1;
+  --pw-on-accent: #13251b;
+  --pw-accent-hover: #62bb8c;
+  --pw-accent-muted: rgba(121, 204, 161, 0.12);
+  --pw-chart-expense: #d8a477;
+  --pw-negative: #fda4af;
   color-scheme: dark;
 }
 
 .light {
-  --pw-bg-primary: #f8fafc;
-  --pw-bg-secondary: #f1f5f9;
+  --pw-bg-primary: #f6f7f3;
+  --pw-bg-secondary: #edf0ea;
   --pw-bg-card: #ffffff;
-  --pw-bg-elevated: #f8fafc;
-  --pw-border-subtle: #e2e8f0;
-  --pw-border-strong: #cbd5e1;
-  --pw-text-primary: #0f172a;
-  --pw-text-secondary: #334155;
-  --pw-text-muted: #64748b;
-  --pw-accent: #0d9488;
-  --pw-accent-hover: #0f766e;
-  --pw-accent-muted: rgba(13, 148, 136, 0.1);
+  --pw-bg-elevated: #edf2ec;
+  --pw-border-subtle: #dce4dc;
+  --pw-border-strong: #c6d2c7;
+  --pw-text-primary: #1b2821;
+  --pw-text-secondary: #394c40;
+  --pw-text-muted: #586a5d;
+  --pw-accent: #216e4b;
+  --pw-on-accent: #ffffff;
+  --pw-accent-hover: #185a3c;
+  --pw-accent-muted: rgba(33, 110, 75, 0.09);
+  --pw-chart-expense: #a26036;
+  --pw-negative: #a81639;
   color-scheme: light;
 }
 

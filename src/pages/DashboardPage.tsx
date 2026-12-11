@@ -1,33 +1,18 @@
 import { useMemo, useState } from 'react';
+import { format, isValid, parseISO } from 'date-fns';
 import { Link } from 'react-router-dom';
 import {
-  ResponsiveContainer,
-  AreaChart,
   Area,
-  BarChart,
+  AreaChart,
   Bar,
-  PieChart,
-  Pie,
-  Cell,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
 } from 'recharts';
-import {
-  TrendingUp,
-  TrendingDown,
-  Wallet,
-  PiggyBank,
-  ArrowRight,
-  Sparkles,
-  Upload,
-  AlertTriangle,
-} from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { CategoryIcon } from '@/components/ui/category-icon';
+import { AlertTriangle, ArrowUpRight } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { useFinance } from '@/context/FinanceContext';
@@ -46,6 +31,21 @@ const PRESETS: Array<{ id: DateRangePreset; label: string }> = [
   { id: 'last_3_months', label: 'Last 3 months' },
   { id: 'custom', label: 'Custom' },
 ];
+
+const axis = { axisLine: false, tickLine: false, tick: { fill: 'var(--pw-text-muted)', fontSize: 11 } };
+const tooltip = {
+  contentStyle: {
+    background: 'var(--pw-bg-card)',
+    border: '1px solid var(--pw-border-strong)',
+    borderRadius: 6,
+    fontSize: 12,
+  },
+  labelStyle: { color: 'var(--pw-text-primary)' },
+  itemStyle: { color: 'var(--pw-text-secondary)' },
+};
+const panel = 'min-w-0 rounded-lg border border-border-subtle bg-bg-card p-4 sm:p-5';
+const heading = 'text-[15px] font-semibold tracking-tight';
+const textLink = 'inline-flex shrink-0 items-center gap-1 text-xs font-medium text-accent hover:underline';
 
 export function DashboardPage() {
   const { profile, transactions, categories, alerts } = useFinance();
@@ -82,485 +82,266 @@ export function DashboardPage() {
   if (!profile || !summary) return null;
 
   const currency = profile.currency;
-  const recentTx = filteredTx.slice(0, 7);
-  const unreadAlerts = alerts.filter((a) => !a.is_read).slice(0, 2);
+  const money = (value: number, decimals = 0) => formatINR(value, { currency, decimals });
+  const formatTick = (value: number) => formatINR(value, { currency, compact: true });
+  const start = parseISO(dateRange.startDate);
+  const end = parseISO(dateRange.endDate);
+  const period = isValid(start) && isValid(end)
+    ? `${format(start, 'd MMM')} – ${format(end, 'd MMM yyyy')}`
+    : 'Select a date range';
+  const unreadAlerts = alerts.filter((alert) => !alert.is_read).slice(0, 2);
+  const categoriesShown = summary.categoryBreakdown.slice(0, 5);
+
+  const metrics = [
+    {
+      label: 'Expenses',
+      value: money(summary.totalExpenses),
+      detail: `${money(summary.averageDailySpend)} per day`,
+      color: 'text-text-primary',
+    },
+    {
+      label: 'Income',
+      value: money(summary.totalIncome),
+      detail: `${money(profile.monthly_income)} monthly target`,
+      color: 'text-accent',
+    },
+    {
+      label: 'Estimated savings',
+      value: money(summary.savingsAmount),
+      detail: `${summary.savingsPct.toFixed(1)}% savings rate`,
+      color: summary.savingsAmount < 0 ? 'text-[var(--pw-negative)]' : 'text-text-primary',
+    },
+    {
+      label: 'Budget left',
+      value: money(summary.remainingBudget),
+      detail: `of ${money(summary.budgetTarget)} budget`,
+      color: summary.remainingBudget < 0 ? 'text-[var(--pw-negative)]' : 'text-text-primary',
+    },
+  ];
 
   return (
-    <div className="space-y-6">
-      {/* Header & Date Filter Bar */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="space-y-5 sm:space-y-6">
+      <header className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Welcome back, {profile.full_name.split(' ')[0] || 'there'}
+          <h1 className="text-[2rem] leading-none font-semibold tracking-[-0.055em] sm:text-[2.55rem]">
+            Overview
           </h1>
-          <p className="text-sm text-text-muted mt-0.5">
-            Financial goal: <span className="text-text-secondary font-medium">{profile.financial_goal}</span>
-          </p>
+          <p className="mt-2.5 text-sm text-text-muted">{period}</p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex flex-wrap rounded-xl border border-border-subtle bg-bg-secondary p-1 gap-0.5">
-            {PRESETS.map((p) => (
+        <div className="flex min-w-0 flex-col items-start gap-2 lg:items-end">
+          <div
+            role="group"
+            aria-label="Reporting period"
+            className="flex max-w-full flex-wrap gap-0.5 rounded-md border border-border-subtle bg-bg-secondary p-0.5"
+          >
+            {PRESETS.map(({ id, label }) => (
               <button
-                key={p.id}
+                key={id}
                 type="button"
-                onClick={() => handlePresetChange(p.id)}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                  dateRange.preset === p.id
-                    ? 'bg-bg-card text-text-primary shadow-xs border border-border-subtle'
-                    : 'text-text-muted hover:text-text-primary'
-                }`}
+                aria-pressed={dateRange.preset === id}
+                onClick={() => handlePresetChange(id)}
+                className="cursor-pointer whitespace-nowrap rounded-sm px-2 py-1.5 text-xs font-medium text-text-muted transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:outline-accent aria-pressed:bg-bg-card aria-pressed:text-text-primary aria-pressed:shadow-xs sm:px-2.5"
               >
-                {p.label}
+                {label}
               </button>
             ))}
           </div>
-
           {dateRange.preset === 'custom' && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex max-w-full items-center gap-2">
               <Input
+                aria-label="Start date"
                 type="date"
                 value={dateRange.startDate}
-                onChange={(e) =>
-                  setDateRange((prev) => ({ ...prev, startDate: e.target.value }))
+                onChange={(event) =>
+                  setDateRange((prev) => ({ ...prev, startDate: event.target.value }))
                 }
-                className="h-8 w-34 text-xs"
+                className="h-8 min-w-0 text-xs"
               />
               <span className="text-xs text-text-muted">to</span>
               <Input
+                aria-label="End date"
                 type="date"
                 value={dateRange.endDate}
-                onChange={(e) =>
-                  setDateRange((prev) => ({ ...prev, endDate: e.target.value }))
+                onChange={(event) =>
+                  setDateRange((prev) => ({ ...prev, endDate: event.target.value }))
                 }
-                className="h-8 w-34 text-xs"
+                className="h-8 min-w-0 text-xs"
               />
             </div>
           )}
         </div>
-      </div>
+      </header>
 
-      {/* Top Alert Strip if critical/warning alerts exist */}
-      {unreadAlerts.length > 0 && (
-        <div className="grid gap-3 md:grid-cols-2">
-          {unreadAlerts.map((alert) => (
-            <Link
-              key={alert.id}
-              to="/notifications"
-              className={`flex items-start gap-3 rounded-xl border p-3.5 text-xs transition-colors ${
-                alert.severity === 'critical'
-                  ? 'border-rose-500/30 bg-rose-500/10 text-rose-200 hover:bg-rose-500/15'
-                  : 'border-amber-500/30 bg-amber-500/10 text-amber-200 hover:bg-amber-500/15'
-              }`}
-            >
-              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold">{alert.title}</p>
-                <p className="mt-0.5 opacity-90 line-clamp-2">{alert.message}</p>
-              </div>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0 mt-0.5 opacity-75" />
-            </Link>
-          ))}
-        </div>
-      )}
+      <dl
+        aria-label="Financial summary"
+        className="grid grid-cols-2 overflow-hidden rounded-lg border border-border-subtle bg-bg-card lg:grid-cols-4"
+      >
+        {metrics.map(({ label, value, detail, color }) => (
+          <div
+            key={label}
+            className="min-w-0 border-b border-border-subtle px-3.5 py-4 odd:border-r nth-last-[-n+2]:border-b-0 first:bg-accent-muted sm:px-5 sm:py-5 lg:border-r lg:border-b-0 lg:last:border-r-0"
+          >
+            <dt className="text-xs font-medium text-text-secondary sm:text-sm">{label}</dt>
+            <dd className={`mt-1.5 text-[clamp(1.15rem,3.1vw,1.9rem)] leading-tight font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] ${color}`}>
+              {value}
+            </dd>
+            <dd className="mt-1.5 text-xs leading-snug text-text-muted">{detail}</dd>
+          </div>
+        ))}
+      </dl>
 
-      {/* 5 Summary KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between text-xs text-text-muted">
-              <span>Total Income</span>
-              <TrendingUp className="h-3.5 w-3.5 text-emerald-400" />
-            </div>
-            <p className="mt-2 text-xl font-bold tabular-nums text-emerald-400">
-              {formatINR(summary.totalIncome, { currency })}
-            </p>
-            <p className="mt-1 text-[11px] text-text-muted">
-              Target: {formatINR(profile.monthly_income, { currency })}/mo
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between text-xs text-text-muted">
-              <span>Total Expenses</span>
-              <TrendingDown className="h-3.5 w-3.5 text-rose-400" />
-            </div>
-            <p className="mt-2 text-xl font-bold tabular-nums">
-              {formatINR(summary.totalExpenses, { currency })}
-            </p>
-            <p className="mt-1 text-[11px] text-text-muted">
-              Avg {formatINR(summary.averageDailySpend, { currency })}/day
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between text-xs text-text-muted">
-              <span>Remaining Budget</span>
-              <Wallet className="h-3.5 w-3.5 text-accent" />
-            </div>
-            <p
-              className={`mt-2 text-xl font-bold tabular-nums ${
-                summary.remainingBudget < 0 ? 'text-rose-400' : 'text-text-primary'
-              }`}
-            >
-              {formatINR(summary.remainingBudget, { currency })}
-            </p>
-            <p className="mt-1 text-[11px] text-text-muted">
-              Of {formatINR(summary.budgetTarget, { currency })} cap
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between text-xs text-text-muted">
-              <span>Savings Amount</span>
-              <PiggyBank className="h-3.5 w-3.5 text-accent" />
-            </div>
-            <p
-              className={`mt-2 text-xl font-bold tabular-nums ${
-                summary.savingsAmount >= 0 ? 'text-accent' : 'text-rose-400'
-              }`}
-            >
-              {formatINR(summary.savingsAmount, { currency })}
-            </p>
-            <p className="mt-1 text-[11px] text-text-muted">
-              Goal: {formatINR(profile.savings_goal, { currency })}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between text-xs text-text-muted">
-              <span>Savings Rate</span>
-              <Badge
-                variant={
-                  summary.savingsPct >= 25
-                    ? 'success'
-                    : summary.savingsPct >= 10
-                    ? 'warning'
-                    : 'danger'
-                }
-              >
-                {summary.savingsPct >= 25 ? 'Healthy' : summary.savingsPct >= 0 ? 'Watch' : 'Deficit'}
-              </Badge>
-            </div>
-            <p className="mt-2 text-xl font-bold tabular-nums">
-              {summary.savingsPct.toFixed(1)}%
-            </p>
-            <p className="mt-1 text-[11px] text-text-muted">
-              Budget used: {Math.round(summary.budgetUtilizationPct)}%
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Main Charts Row */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Income vs Expenses Monthly Trend */}
-        <Card className="lg:col-span-7">
-          <CardHeader className="flex flex-row items-center justify-between">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <section aria-labelledby="cash-flow-heading" className={panel}>
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <CardTitle>Income vs Expenses Trend</CardTitle>
-              <CardDescription>Monthly cashflow across recent months</CardDescription>
+              <h2 id="cash-flow-heading" className={heading}>Cash flow</h2>
+              <p className="mt-1 text-xs text-text-muted">Monthly income and expenses</p>
             </div>
-            <Badge variant="secondary">6-Month View</Badge>
-          </CardHeader>
-          <CardContent className="h-72">
+            <div className="flex gap-3 pt-0.5 text-xs text-text-muted" aria-hidden="true">
+              <span className="flex items-center gap-1.5"><span className="size-2 rounded-[2px] bg-accent" />Income</span>
+              <span className="flex items-center gap-1.5"><span className="size-2 rounded-[2px] bg-[var(--pw-chart-expense)]" />Expenses</span>
+            </div>
+          </div>
+          <div className="mt-5 h-52 min-w-0 sm:h-60">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={summary.monthlyTrend} barGap={6}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" />
-                <XAxis
-                  dataKey="label"
-                  stroke="#64748b"
-                  fontSize={11}
-                  tickLine={false}
-                />
-                <YAxis
-                  stroke="#64748b"
-                  fontSize={11}
-                  tickLine={false}
-                  tickFormatter={(v) => `₹${Math.round(v / 1000)}k`}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#0f172a',
-                    borderColor: 'rgba(148,163,184,0.2)',
-                    borderRadius: '10px',
-                    fontSize: '12px',
-                    color: '#f8fafc',
-                  }}
-                  formatter={(value) => formatINR(Number(value), { currency })}
-                />
-                <Bar dataKey="income" name="Income" fill="#10b981" radius={[5, 5, 0, 0]} />
-                <Bar dataKey="expenses" name="Expenses" fill="#f97316" radius={[5, 5, 0, 0]} />
+              <BarChart data={summary.monthlyTrend} barGap={4} maxBarSize={22} margin={{ top: 6, right: 3, bottom: 0, left: -3 }}>
+                <CartesianGrid vertical={false} stroke="var(--pw-border-subtle)" />
+                <XAxis {...axis} dataKey="label" tickMargin={9} />
+                <YAxis {...axis} tickMargin={5} width={57} tickFormatter={formatTick} tickCount={4} />
+                <Tooltip {...tooltip} cursor={{ fill: 'var(--pw-bg-elevated)' }} formatter={(value) => money(Number(value))} />
+                <Bar dataKey="income" name="Income" fill="var(--pw-accent)" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="expenses" name="Expenses" fill="var(--pw-chart-expense)" radius={[3, 3, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
-        {/* Category Breakdown Donut */}
-        <Card className="lg:col-span-5">
-          <CardHeader>
-            <CardTitle>Category Breakdown</CardTitle>
-            <CardDescription>Share of spending in selected period</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {summary.categoryBreakdown.length === 0 ? (
-              <div className="flex h-60 items-center justify-center text-xs text-text-muted">
-                No expenses in this date range.
-              </div>
-            ) : (
-              <div className="grid gap-4 sm:grid-cols-2 items-center">
-                <div className="h-52">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={summary.categoryBreakdown.slice(0, 7)}
-                        dataKey="amount"
-                        nameKey="categoryName"
-                        innerRadius={48}
-                        outerRadius={76}
-                        paddingAngle={3}
-                      >
-                        {summary.categoryBreakdown.slice(0, 7).map((entry) => (
-                          <Cell key={entry.categoryId} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#0f172a',
-                          borderColor: 'rgba(148,163,184,0.2)',
-                          borderRadius: '10px',
-                          fontSize: '12px',
-                          color: '#f8fafc',
-                        }}
-                        formatter={(value) => formatINR(Number(value), { currency })}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-
-                <div className="space-y-2">
-                  {summary.categoryBreakdown.slice(0, 6).map((cat) => (
-                    <div key={cat.categoryId} className="flex items-center justify-between text-xs">
-                      <span className="inline-flex items-center gap-2 min-w-0">
-                        <span
-                          className="h-2.5 w-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: cat.color }}
-                        />
-                        <span className="truncate text-text-secondary">{cat.categoryName}</span>
-                      </span>
-                      <span className="font-mono font-medium tabular-nums ml-2">
-                        {Math.round(cat.percentage)}%
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <section aria-labelledby="category-spend-heading" className={panel}>
+          <h2 id="category-spend-heading" className={heading}>Top spending categories</h2>
+          {categoriesShown.length === 0 ? (
+            <p className="mt-5 text-sm text-text-muted">No expenses for this period.</p>
+          ) : (
+            <ol className="mt-4 space-y-3">
+              {categoriesShown.map((category) => (
+                <li key={category.categoryId} className="min-w-0">
+                  <div className="mb-1.5 flex justify-between gap-3 text-xs">
+                    <span className="text-text-secondary">{category.categoryName}</span>
+                    <span className="shrink-0 font-medium tabular-nums">{money(category.amount, 2)}</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-bg-elevated" aria-hidden="true">
+                    <div
+                      className="h-full rounded-full bg-accent"
+                      style={{ width: `${clamp(category.percentage, 0, 100)}%` }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+          <Link to="/insights" className={`${textLink} mt-4`}>
+            Spending breakdown <ArrowUpRight className="size-3.5" />
+          </Link>
+        </section>
       </div>
 
-      {/* Daily Activity + Budget Utilization & Data-backed Insights */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-7">
-          <CardHeader>
-            <CardTitle>Daily Spending Activity</CardTitle>
-            <CardDescription>Outflow spikes across the selected date range</CardDescription>
-          </CardHeader>
-          <CardContent className="h-60">
-            {summary.dailySpending.length === 0 ? (
-              <div className="flex h-full items-center justify-center text-xs text-text-muted">
-                No daily outflows recorded for this range.
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={summary.dailySpending}>
-                  <defs>
-                    <linearGradient id="pwSpendGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#14b8a6" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#14b8a6" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" />
-                  <XAxis dataKey="label" stroke="#64748b" fontSize={11} tickLine={false} />
-                  <YAxis
-                    stroke="#64748b"
-                    fontSize={11}
-                    tickLine={false}
-                    tickFormatter={(v) => `₹${v}`}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#0f172a',
-                      borderColor: 'rgba(148,163,184,0.2)',
-                      borderRadius: '10px',
-                      fontSize: '12px',
-                      color: '#f8fafc',
-                    }}
-                    formatter={(value) => formatINR(Number(value), { currency })}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="amount"
-                    name="Daily Spend"
-                    stroke="#14b8a6"
-                    strokeWidth={2}
-                    fill="url(#pwSpendGrad)"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <section aria-labelledby="recent-transactions-heading" className={panel}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="recent-transactions-heading" className={heading}>Recent transactions</h2>
+            <Link to="/transactions" className={textLink}>View ledger <ArrowUpRight className="size-3.5" /></Link>
+          </div>
+          {filteredTx.length === 0 ? (
+            <p className="mt-5 text-sm text-text-muted">
+              No transactions for this period. <Link to="/import" className={textLink}>Import a statement</Link>
+            </p>
+          ) : (
+            <ul className="mt-3 divide-y divide-border-subtle">
+              {filteredTx.slice(0, 7).map((tx) => {
+                const category = catMap.get(tx.category_id);
+                const date = parseISO(tx.transaction_date);
+                const isCredit = tx.transaction_type === 'credit';
+                return (
+                  <li key={tx.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-2.5 sm:gap-x-4">
+                    <p className="truncate text-sm font-medium" title={tx.merchant}>{tx.merchant}</p>
+                    <p className={`text-right text-sm font-medium tabular-nums ${isCredit ? 'text-accent' : ''}`}>
+                      {isCredit ? '+' : '−'}{money(tx.amount, 2)}
+                    </p>
+                    <p className="truncate text-xs text-text-muted">{category?.name ?? 'Other'} · {tx.payment_method}</p>
+                    <time dateTime={tx.transaction_date} className="text-right text-xs text-text-muted">
+                      {isValid(date) ? format(date, 'd MMM') : tx.transaction_date}
+                    </time>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
 
-        <div className="lg:col-span-5 space-y-6">
-          {/* Budget Utilization Card */}
-          <Card>
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardTitle>Budget Utilization</CardTitle>
-                <Link to="/budgets" className="text-xs text-accent hover:underline">
-                  Manage budgets
-                </Link>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex items-baseline justify-between text-xs">
-                <span className="text-text-secondary">
-                  {formatINR(summary.totalExpenses, { currency })} spent of{' '}
-                  {formatINR(summary.budgetTarget, { currency })}
-                </span>
-                <span className="font-mono font-semibold tabular-nums">
-                  {Math.round(summary.budgetUtilizationPct)}%
-                </span>
-              </div>
-              <Progress
-                value={clamp(summary.budgetUtilizationPct, 0, 100)}
-                indicatorClassName={
-                  summary.budgetUtilizationPct >= 100
-                    ? 'bg-rose-500'
-                    : summary.budgetUtilizationPct >= 80
+        <div className="space-y-4">
+          <section aria-labelledby="budget-heading" className={panel}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="budget-heading" className={heading}>Budget</h2>
+              <Link to="/budgets" className={textLink}>Manage <ArrowUpRight className="size-3.5" /></Link>
+            </div>
+            <div className="mt-4 flex items-baseline justify-between gap-3 text-xs text-text-muted">
+              <span><strong className="font-semibold text-text-primary">{money(summary.totalExpenses)}</strong> of {money(summary.budgetTarget)} spent</span>
+              <span className="font-medium tabular-nums">{Math.round(summary.budgetUtilizationPct)}%</span>
+            </div>
+            <Progress
+              aria-label="Budget used"
+              value={clamp(summary.budgetUtilizationPct, 0, 100)}
+              className="mt-2 h-1.5"
+              indicatorClassName={
+                summary.budgetUtilizationPct >= 100
+                  ? 'bg-rose-500'
+                  : summary.budgetUtilizationPct >= 80
                     ? 'bg-amber-500'
                     : 'bg-accent'
-                }
-              />
-            </CardContent>
-          </Card>
+              }
+            />
+          </section>
 
-          {/* Dynamic Financial Insights */}
-          <Card>
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-accent" />
-                  Live Financial Insights
-                </CardTitle>
-                <Link to="/insights" className="text-xs text-accent hover:underline">
-                  Full report
-                </Link>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <ul className="space-y-2 text-xs text-text-secondary">
-                {summary.insights.slice(0, 4).map((line, i) => (
-                  <li
-                    key={i}
-                    className="rounded-lg border border-border-subtle bg-bg-elevated px-3 py-2 leading-relaxed"
-                  >
-                    {line}
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
+          <section aria-labelledby="insights-heading" className={panel}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="insights-heading" className={heading}>Insights</h2>
+              <Link to="/insights" className={textLink}>Full report <ArrowUpRight className="size-3.5" /></Link>
+            </div>
+            {unreadAlerts.map((alert) => (
+              <Link key={alert.id} to="/notifications" className="mt-3 flex items-start gap-2 text-xs text-text-secondary hover:text-text-primary">
+                <AlertTriangle className={`mt-0.5 size-3.5 shrink-0 ${alert.severity === 'critical' ? 'text-[var(--pw-negative)]' : 'text-[var(--pw-chart-expense)]'}`} />
+                <span>
+                  <strong className="font-medium">{alert.title}</strong>
+                  <span className="mt-0.5 block text-text-muted">{alert.message}</span>
+                </span>
+              </Link>
+            ))}
+            <ul className="mt-2 divide-y divide-border-subtle text-xs leading-relaxed text-text-secondary">
+              {summary.insights.slice(0, 4).map((line) => (
+                <li key={line} className="py-2 last:pb-0">{line}</li>
+              ))}
+            </ul>
+          </section>
         </div>
       </div>
 
-      {/* Recent Transactions */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>Recent Transactions</CardTitle>
-            <CardDescription>
-              Latest activity in the selected period ({filteredTx.length} total)
-            </CardDescription>
+      <section aria-labelledby="daily-spend-heading" className={panel}>
+        <h2 id="daily-spend-heading" className={heading}>Daily spending</h2>
+        {summary.dailySpending.length === 0 ? (
+          <p className="mt-4 text-sm text-text-muted">No daily expenses for this period.</p>
+        ) : (
+          <div className="mt-4 h-44 min-w-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={summary.dailySpending} margin={{ top: 6, right: 8, bottom: 0, left: -3 }}>
+                <CartesianGrid vertical={false} stroke="var(--pw-border-subtle)" />
+                <XAxis {...axis} dataKey="label" tickMargin={8} minTickGap={25} />
+                <YAxis {...axis} tickMargin={5} width={57} tickFormatter={formatTick} tickCount={4} />
+                <Tooltip {...tooltip} formatter={(value) => money(Number(value), 2)} />
+                <Area type="monotone" dataKey="amount" name="Daily spending" stroke="var(--pw-accent)" strokeWidth={2} fill="var(--pw-accent-muted)" />
+              </AreaChart>
+            </ResponsiveContainer>
           </div>
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/import">
-                <Upload className="h-3.5 w-3.5" />
-                Import
-              </Link>
-            </Button>
-            <Button size="sm" variant="secondary" asChild>
-              <Link to="/transactions">
-                View All
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {recentTx.length === 0 ? (
-            <p className="py-8 text-center text-xs text-text-muted">
-              No transactions found for this period. Try importing SMS alerts or CSV statements.
-            </p>
-          ) : (
-            <div className="divide-y divide-border-subtle">
-              {recentTx.map((tx) => {
-                const cat = catMap.get(tx.category_id);
-                return (
-                  <div
-                    key={tx.id}
-                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <CategoryIcon
-                        icon={cat?.icon ?? 'tag'}
-                        color={cat?.color ?? '#94a3b8'}
-                        withContainer
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-text-primary">
-                          {tx.merchant}
-                        </p>
-                        <p className="truncate text-[11px] text-text-muted">
-                          {cat?.name ?? 'Other'} • {tx.payment_method} • {tx.transaction_date}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="text-right shrink-0">
-                      <p
-                        className={`text-sm font-mono font-semibold tabular-nums ${
-                          tx.transaction_type === 'credit'
-                            ? 'text-emerald-400'
-                            : 'text-text-primary'
-                        }`}
-                      >
-                        {tx.transaction_type === 'credit' ? '+' : '-'}
-                        {formatINR(tx.amount, { decimals: 2, currency })}
-                      </p>
-                      <span className="text-[10px] uppercase tracking-wider text-text-muted">
-                        {tx.transaction_type}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        )}
+      </section>
     </div>
   );
 }
-
